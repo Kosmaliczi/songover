@@ -1,7 +1,5 @@
 package io.github.kosmaliczi.songover.catalog.track.application;
 
-import io.github.kosmaliczi.songover.catalog.track.domain.exception.TrackNotFoundException;
-import io.github.kosmaliczi.songover.catalog.track.domain.model.Track;
 import io.github.kosmaliczi.songover.catalog.track.domain.repository.TrackRepository;
 import io.github.kosmaliczi.songover.media.events.AudioProcessed;
 import io.github.kosmaliczi.songover.media.events.AudioProcessingFailed;
@@ -10,8 +8,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Component;
 
-import java.util.UUID;
-
+/**
+ * A result for a track that no longer exists is skipped instead of failing. A failing listener
+ * leaves its event unfinished, and Spring Modulith would retry it after every restart forever,
+ * although there is nothing left to update.
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -21,22 +22,21 @@ class AudioProcessingListener {
 
     @ApplicationModuleListener
     void on(AudioProcessed event) {
-        Track track = findTrack(event.trackId());
-        track.markAsReady(event.durationSeconds());
-
-        log.info("Track {} is READY, duration {} s", track.getId(), event.durationSeconds());
+        trackRepository.findById(event.trackId()).ifPresentOrElse(
+                track -> {
+                    track.markAsReady(event.durationSeconds());
+                    log.info("Track {} is READY, duration {} s", track.getId(), event.durationSeconds());
+                },
+                () -> log.warn("Track {} no longer exists, processing result skipped", event.trackId()));
     }
 
     @ApplicationModuleListener
     void on(AudioProcessingFailed event) {
-        Track track = findTrack(event.trackId());
-        track.markAsFailed();
-
-        log.warn("Track {} FAILED processing: {}", track.getId(), event.reason());
-    }
-
-    private Track findTrack(UUID trackId) {
-        return trackRepository.findById(trackId)
-                .orElseThrow(() -> new TrackNotFoundException(trackId));
+        trackRepository.findById(event.trackId()).ifPresentOrElse(
+                track -> {
+                    track.markAsFailed();
+                    log.warn("Track {} FAILED processing: {}", track.getId(), event.reason());
+                },
+                () -> log.warn("Track {} no longer exists, processing failure skipped", event.trackId()));
     }
 }
