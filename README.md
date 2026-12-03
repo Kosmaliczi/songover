@@ -14,13 +14,6 @@ Songover to backend (REST API) platformy streamingu muzyki z wbudowanym trybem k
 - **Przetwarzanie audio** jako moduł aplikacji: transkodowanie (ffmpeg) i separacja wokalu modelem AI (ONNX Runtime for Java)
 - **PostgreSQL** z osobnym schematem dla każdego modułu, **RustFS** (API S3) do przechowywania plików audio
 
-Pełna dokumentacja projektu:
-
-[Specyfikacja projektu](docs/SPECIFICATION.md),
-
-[Ręczne testowanie endpointów](docs/MANUAL_TESTING.md)
-
-
 ## Technologie
 
 Java 21 · Spring Boot 4 · Spring Modulith · PostgreSQL · Flyway · Apache Kafka · Keycloak · RustFS · Testcontainers · Docker Compose · GitHub Actions
