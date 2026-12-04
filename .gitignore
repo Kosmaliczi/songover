@@ -4,6 +4,8 @@ target/
 !**/src/test/**/target/
 .env
 models/
+docs/
+/src/test/
 
 .apt_generated
 .classpath

@@ -1,5 +1,6 @@
 package io.github.kosmaliczi.songover.media.upload.api.dto;
 
+import io.github.kosmaliczi.songover.media.upload.domain.model.Upload;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -13,7 +14,7 @@ public record UploadRequest(
 
         @NotNull(message = "File size is required")
         @Positive(message = "File size must be greater than 0")
-        @Max(value = 209_715_200, message = "File size must not exceed 200 MB")
+        @Max(value = Upload.MAX_SIZE_BYTES, message = "File size must not exceed 200 MB")
         Long sizeBytes
 ) {
 }

@@ -1,6 +1,10 @@
 spring:
   application:
     name: songover
+  servlet:
+    multipart:
+      max-file-size: 200MB
+      max-request-size: 201MB
   jpa:
     open-in-view: false
     hibernate:

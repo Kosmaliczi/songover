@@ -2,6 +2,7 @@ package io.github.kosmaliczi.songover.media.infrastructure.storage;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
@@ -10,6 +11,7 @@ import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.PresignedGetObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequest;
 
+import java.io.InputStream;
 import java.util.Optional;
 
 @Component
@@ -33,6 +35,17 @@ public class AudioStorage {
                 .putObjectRequest(objectRequest));
 
         return new PresignedUpload(presigned.url().toString(), presigned.expiration());
+    }
+
+    public void putObject(String objectKey, String contentType, long sizeBytes, InputStream content) {
+        PutObjectRequest objectRequest = PutObjectRequest.builder()
+                .bucket(properties.bucket())
+                .key(objectKey)
+                .contentType(contentType)
+                .contentLength(sizeBytes)
+                .build();
+
+        s3Client.putObject(objectRequest, RequestBody.fromInputStream(content, sizeBytes));
     }
 
     public String createDownloadUrl(String objectKey) {
