@@ -4,6 +4,7 @@ import io.github.kosmaliczi.songover.catalog.album.domain.model.Album;
 import io.github.kosmaliczi.songover.catalog.artist.domain.model.Artist;
 import io.github.kosmaliczi.songover.catalog.track.domain.exception.InvalidTrackStatusTransitionException;
 import io.github.kosmaliczi.songover.catalog.track.domain.exception.TrackAlbumArtistMismatchException;
+import io.github.kosmaliczi.songover.catalog.track.domain.exception.TrackNotDeletableException;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -85,6 +86,12 @@ public class Track {
 
     public boolean canStartProcessing() {
         return status.canTransitionTo(TrackStatus.PROCESSING);
+    }
+
+    public void ensureCanBeDeleted() {
+        if (!status.isDeletable()) {
+            throw new TrackNotDeletableException(id, status);
+        }
     }
 
     public void assignToAlbum(Album album, int trackNumber) {

@@ -54,11 +54,18 @@ public class Upload {
 
     public Upload(UUID trackId, String contentType, long sizeBytes) {
         this.trackId = trackId;
-        this.objectKey = "tracks/" + trackId + "/original/" + UUID.randomUUID();
+        this.objectKey = objectKeyPrefix(trackId) + "original/" + UUID.randomUUID();
         this.contentType = contentType;
         this.sizeBytes = sizeBytes;
         this.status = UploadStatus.PENDING_UPLOAD;
         this.createdAt = Instant.now();
+    }
+
+    /**
+     * Every file of a track lives under this prefix in storage, so all of them can be removed together.
+     */
+    public static String objectKeyPrefix(UUID trackId) {
+        return "tracks/" + trackId + "/";
     }
 
     public void markAsUploaded() {

@@ -15,6 +15,7 @@ import io.github.kosmaliczi.songover.catalog.track.domain.exception.TrackNotFoun
 import io.github.kosmaliczi.songover.catalog.track.domain.exception.TrackNumberTakenException;
 import io.github.kosmaliczi.songover.catalog.track.domain.model.Track;
 import io.github.kosmaliczi.songover.catalog.track.domain.repository.TrackRepository;
+import io.github.kosmaliczi.songover.media.api.TrackMediaCleanup;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +32,7 @@ class TrackServiceImpl implements TrackService {
     private final ArtistRepository artistRepository;
     private final AlbumRepository albumRepository;
     private final TrackMapper trackMapper;
+    private final TrackMediaCleanup trackMediaCleanup;
 
     @Override
     public List<TrackResponse> getTracks(UUID artistId, UUID albumId) {
@@ -70,10 +72,11 @@ class TrackServiceImpl implements TrackService {
     @Override
     @Transactional
     public void deleteTrackById(UUID trackId) {
-        if (!trackRepository.existsById(trackId)) {
-            throw new TrackNotFoundException(trackId);
-        }
-        trackRepository.deleteById(trackId);
+        Track track = trackRepository.findWithLockById(trackId)
+                .orElseThrow(() -> new TrackNotFoundException(trackId));
+        track.ensureCanBeDeleted();
+        trackRepository.delete(track);
+        trackMediaCleanup.discardTrackMedia(trackId);
     }
 
     @Override

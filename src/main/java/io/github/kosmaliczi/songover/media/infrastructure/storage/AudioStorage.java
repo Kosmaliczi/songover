@@ -7,6 +7,7 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Exception;
+import software.amazon.awssdk.services.s3.model.S3Object;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.PresignedGetObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequest;
@@ -46,6 +47,27 @@ public class AudioStorage {
                 .build();
 
         s3Client.putObject(objectRequest, RequestBody.fromInputStream(content, sizeBytes));
+    }
+
+    public void deleteObject(String objectKey) {
+        s3Client.deleteObject(request -> request
+                .bucket(properties.bucket())
+                .key(objectKey));
+    }
+
+    /**
+     * Removes every object whose key starts with the prefix. Deleting a key that is already
+     * gone is not an error in S3, so the call can safely be repeated after a partial failure.
+     */
+    public int deleteAllWithPrefix(String prefix) {
+        int deleted = 0;
+        for (S3Object object : s3Client.listObjectsV2Paginator(request -> request
+                .bucket(properties.bucket())
+                .prefix(prefix)).contents()) {
+            deleteObject(object.key());
+            deleted++;
+        }
+        return deleted;
     }
 
     public String createDownloadUrl(String objectKey) {
