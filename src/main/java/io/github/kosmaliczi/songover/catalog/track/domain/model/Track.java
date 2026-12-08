@@ -49,6 +49,8 @@ public class Track {
 
     private Integer durationSeconds;
 
+    private Instant processingStartedAt;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -73,6 +75,7 @@ public class Track {
 
     public void startProcessing() {
         changeStatus(TrackStatus.PROCESSING);
+        this.processingStartedAt = Instant.now();
     }
 
     public void markAsReady(int durationSeconds) {
