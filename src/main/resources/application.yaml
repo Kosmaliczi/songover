@@ -29,3 +29,5 @@ songover:
   ffprobe:
     path: ffprobe
     timeout: 30s
+  processing:
+    max-attempts: 5
