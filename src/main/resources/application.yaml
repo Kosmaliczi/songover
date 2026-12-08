@@ -31,3 +31,9 @@ songover:
     timeout: 30s
   processing:
     max-attempts: 5
+  events:
+    resubmission:
+      interval: 1m
+      min-age: 1m
+      # Higher than processing.max-attempts, so processing gives up on its own first.
+      max-attempts: 10
