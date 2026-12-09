@@ -1,5 +1,7 @@
 package io.github.kosmaliczi.songover.catalog.track.application;
 
+import io.github.kosmaliczi.songover.catalog.track.domain.model.Track;
+import io.github.kosmaliczi.songover.catalog.track.domain.model.TrackStatus;
 import io.github.kosmaliczi.songover.catalog.track.domain.repository.TrackRepository;
 import io.github.kosmaliczi.songover.media.events.AudioProcessed;
 import io.github.kosmaliczi.songover.media.events.AudioProcessingFailed;
@@ -8,10 +10,16 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Component;
 
+import java.util.Optional;
+import java.util.UUID;
+
 /**
- * A result for a track that no longer exists is skipped instead of failing. A failing listener
- * leaves its event unfinished, and Spring Modulith would retry it after every restart forever,
- * although there is nothing left to update.
+ * Idempotent: a result that can no longer be applied is logged and skipped instead of failing.
+ * That covers a track that no longer exists, a track that was blocked meanwhile, a repeated
+ * event for a track that is already READY, and a result that arrived after the stuck processing
+ * watchdog had already marked the track as FAILED. A failing listener leaves its event
+ * unfinished, and Spring Modulith would retry it forever, although retrying cannot change
+ * the outcome.
  */
 @Slf4j
 @Component
@@ -22,21 +30,32 @@ class AudioProcessingListener {
 
     @ApplicationModuleListener
     void on(AudioProcessed event) {
-        trackRepository.findById(event.trackId()).ifPresentOrElse(
-                track -> {
-                    track.markAsReady(event.durationSeconds());
-                    log.info("Track {} is READY, duration {} s", track.getId(), event.durationSeconds());
-                },
-                () -> log.warn("Track {} no longer exists, processing result skipped", event.trackId()));
+        findTrackAbleToBecome(event.trackId(), TrackStatus.READY).ifPresent(track -> {
+            track.markAsReady(event.durationSeconds());
+            log.info("Track {} is READY, duration {} s", track.getId(), event.durationSeconds());
+        });
     }
 
     @ApplicationModuleListener
     void on(AudioProcessingFailed event) {
-        trackRepository.findById(event.trackId()).ifPresentOrElse(
-                track -> {
-                    track.markAsFailed();
-                    log.warn("Track {} FAILED processing: {}", track.getId(), event.reason());
-                },
-                () -> log.warn("Track {} no longer exists, processing failure skipped", event.trackId()));
+        findTrackAbleToBecome(event.trackId(), TrackStatus.FAILED).ifPresent(track -> {
+            track.markAsFailed();
+            log.warn("Track {} FAILED processing: {}", track.getId(), event.reason());
+        });
+    }
+
+    private Optional<Track> findTrackAbleToBecome(UUID trackId, TrackStatus target) {
+        Optional<Track> track = trackRepository.findById(trackId);
+        if (track.isEmpty()) {
+            log.warn("Track {} no longer exists, processing result ({}) skipped", trackId, target);
+            return Optional.empty();
+        }
+        TrackStatus current = track.get().getStatus();
+        if (!current.canTransitionTo(target)) {
+            log.warn("Track {} is {}, cannot become {}, processing result skipped",
+                    trackId, current, target);
+            return Optional.empty();
+        }
+        return track;
     }
 }
