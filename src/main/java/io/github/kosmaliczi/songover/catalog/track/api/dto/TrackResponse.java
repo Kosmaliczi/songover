@@ -15,6 +15,6 @@ public record TrackResponse(
         UUID albumId,
         String albumTitle,
         Integer trackNumber,
-        Integer durationSeconds,
+        Integer durationMs,
         Instant createdAt
 ){}
