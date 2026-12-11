@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 
 @Component
@@ -19,6 +20,7 @@ public class AudioProber {
 
     private static final String ALLOWED_FORMATS = "mp3,wav,flac";
     private static final String ALLOWED_PROTOCOLS = "file";
+    private static final Executor OUTPUT_READER = task -> Thread.ofVirtual().name("ffprobe-output").start(task);
 
     private final FfprobeProperties properties;
     private final JsonMapper jsonMapper;
@@ -101,6 +103,6 @@ public class AudioProber {
             } catch (IOException ex) {
                 throw new UncheckedIOException(ex);
             }
-        });
+        }, OUTPUT_READER);
     }
 }

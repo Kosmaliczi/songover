@@ -34,6 +34,7 @@ import java.util.UUID;
 class AudioProcessingService implements AudioProcessing {
 
     private final ProcessingAttempts processingAttempts;
+    private final ProcessingSlots processingSlots;
     private final AudioStorage audioStorage;
     private final AudioProber audioProber;
     private final ApplicationEventPublisher eventPublisher;
@@ -56,7 +57,8 @@ class AudioProcessingService implements AudioProcessing {
         int attempt = upload.getProcessingAttempts();
 
         try {
-            AudioMetadata metadata = audioStorage.withLocalCopy(upload.getObjectKey(), audioProber::probe);
+            AudioMetadata metadata = processingSlots.run(upload.getId(),
+                    () -> audioStorage.withLocalCopy(upload.getObjectKey(), audioProber::probe));
             log.info("Upload {} is valid audio: {} / {}, {} s",
                     upload.getId(), metadata.formatName(), metadata.codecName(), metadata.durationSeconds());
             eventPublisher.publishEvent(
