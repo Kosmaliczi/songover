@@ -31,8 +31,9 @@ class AudioProcessingListener {
     @ApplicationModuleListener
     void on(AudioProcessed event) {
         findTrackAbleToBecome(event.trackId(), TrackStatus.READY).ifPresent(track -> {
-            track.markAsReady(event.durationSeconds());
-            log.info("Track {} is READY, duration {} s", track.getId(), event.durationSeconds());
+            int durationMs = event.durationSeconds() * 1000;
+            track.markAsReady(durationMs);
+            log.info("Track {} is READY, duration {} ms", track.getId(), durationMs);
         });
     }
 

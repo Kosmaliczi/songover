@@ -47,7 +47,7 @@ public class Track {
 
     private Integer trackNumber;
 
-    private Integer durationSeconds;
+    private Integer durationMs;
 
     private Instant processingStartedAt;
 
@@ -78,9 +78,9 @@ public class Track {
         this.processingStartedAt = Instant.now();
     }
 
-    public void markAsReady(int durationSeconds) {
+    public void markAsReady(int durationMs) {
         changeStatus(TrackStatus.READY);
-        this.durationSeconds = durationSeconds;
+        this.durationMs = durationMs;
     }
 
     public void markAsFailed() {
