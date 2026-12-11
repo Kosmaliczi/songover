@@ -1,6 +1,9 @@
 spring:
   application:
     name: songover
+  threads:
+    virtual:
+      enabled: true
   servlet:
     multipart:
       max-file-size: 200MB
@@ -35,10 +38,8 @@ songover:
     resubmission:
       interval: 1m
       min-age: 1m
-      # Higher than processing.max-attempts, so processing gives up on its own first.
       max-attempts: 10
   catalog:
     stuck-processing:
-      # Longer than all processing attempts together (5 x (1m wait + up to 30s ffprobe)).
       timeout: 30m
       check-interval: 5m
