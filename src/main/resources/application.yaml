@@ -34,6 +34,7 @@ songover:
     timeout: 30s
   processing:
     max-attempts: 5
+    concurrency: 2
   events:
     resubmission:
       interval: 1m
