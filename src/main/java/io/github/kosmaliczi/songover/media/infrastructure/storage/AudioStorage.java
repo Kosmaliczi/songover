@@ -1,6 +1,7 @@
 package io.github.kosmaliczi.songover.media.infrastructure.storage;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
@@ -12,9 +13,16 @@ import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.PresignedGetObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequest;
 
+import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Optional;
+import java.util.function.Function;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class AudioStorage {
@@ -78,6 +86,31 @@ public class AudioStorage {
                         .key(objectKey)));
 
         return presigned.url().toString();
+    }
+
+    public <T> T withLocalCopy(String objectKey, Function<Path, T> action) {
+        Path file;
+        try {
+            file = Files.createTempFile("songover-", ".audio");
+        } catch (IOException ex) {
+            throw new UncheckedIOException("Could not create a temporary file for " + objectKey, ex);
+        }
+        try {
+            try (InputStream content = s3Client.getObject(request -> request
+                    .bucket(properties.bucket())
+                    .key(objectKey))) {
+                Files.copy(content, file, StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException ex) {
+                throw new UncheckedIOException("Could not download " + objectKey, ex);
+            }
+            return action.apply(file);
+        } finally {
+            try {
+                Files.deleteIfExists(file);
+            } catch (IOException ex) {
+                log.warn("Could not delete temporary file {}", file, ex);
+            }
+        }
     }
 
     public Optional<Long> findObjectSize(String objectKey) {

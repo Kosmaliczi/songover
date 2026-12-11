@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -16,11 +17,14 @@ import java.util.concurrent.TimeUnit;
 @RequiredArgsConstructor
 public class AudioProber {
 
+    private static final String ALLOWED_FORMATS = "mp3,wav,flac";
+    private static final String ALLOWED_PROTOCOLS = "file";
+
     private final FfprobeProperties properties;
     private final JsonMapper jsonMapper;
 
-    public AudioMetadata probe(String source) {
-        FfprobeOutput output = jsonMapper.readValue(run(source), FfprobeOutput.class);
+    public AudioMetadata probe(Path file) {
+        FfprobeOutput output = jsonMapper.readValue(run(file.toString()), FfprobeOutput.class);
 
         FfprobeOutput.Stream audioStream = findAudioStream(output);
         int durationSeconds = parseDuration(output.format());
@@ -32,6 +36,8 @@ public class AudioProber {
         List<String> command = List.of(
                 properties.path(), "-v", "error",
                 "-print_format", "json", "-show_format", "-show_streams",
+                "-format_whitelist", ALLOWED_FORMATS,
+                "-protocol_whitelist", ALLOWED_PROTOCOLS,
                 source);
 
         Process process;
