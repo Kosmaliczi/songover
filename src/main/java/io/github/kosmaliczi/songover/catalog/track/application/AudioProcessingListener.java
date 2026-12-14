@@ -13,14 +13,6 @@ import org.springframework.stereotype.Component;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * Idempotent: a result that can no longer be applied is logged and skipped instead of failing.
- * That covers a track that no longer exists, a track that was blocked meanwhile, a repeated
- * event for a track that is already READY, and a result that arrived after the stuck processing
- * watchdog had already marked the track as FAILED. A failing listener leaves its event
- * unfinished, and Spring Modulith would retry it forever, although retrying cannot change
- * the outcome.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -31,9 +23,8 @@ class AudioProcessingListener {
     @ApplicationModuleListener
     void on(AudioProcessed event) {
         findTrackAbleToBecome(event.trackId(), TrackStatus.READY).ifPresent(track -> {
-            int durationMs = event.durationSeconds() * 1000;
-            track.markAsReady(durationMs);
-            log.info("Track {} is READY, duration {} ms", track.getId(), durationMs);
+            track.markAsReady(event.durationMs());
+            log.info("Track {} is READY, duration {} ms", track.getId(), event.durationMs());
         });
     }
 
