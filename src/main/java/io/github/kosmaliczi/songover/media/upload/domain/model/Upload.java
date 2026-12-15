@@ -22,8 +22,6 @@ import java.util.UUID;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Upload {
 
-    public static final long MAX_SIZE_BYTES = 209_715_200L;
-
     @Id
     @UuidGenerator(style = UuidGenerator.Style.VERSION_7)
     private UUID id;
@@ -64,9 +62,6 @@ public class Upload {
         this.createdAt = Instant.now();
     }
 
-    /**
-     * Every file of a track lives under this prefix in storage, so all of them can be removed together.
-     */
     public static String objectKeyPrefix(UUID trackId) {
         return "tracks/" + trackId + "/";
     }
@@ -79,9 +74,6 @@ public class Upload {
         this.uploadedAt = Instant.now();
     }
 
-    /**
-     * @return the number of this attempt, counting from 1
-     */
     public int registerProcessingAttempt() {
         return ++processingAttempts;
     }

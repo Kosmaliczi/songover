@@ -4,10 +4,6 @@ spring:
   threads:
     virtual:
       enabled: true
-  servlet:
-    multipart:
-      max-file-size: 200MB
-      max-request-size: 201MB
   jpa:
     open-in-view: false
     hibernate:
@@ -32,6 +28,8 @@ songover:
   ffprobe:
     path: ffprobe
     timeout: 30s
+  upload:
+    max-size: 200MB
   processing:
     max-attempts: 5
     concurrency: 2
