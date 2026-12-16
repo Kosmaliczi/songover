@@ -43,10 +43,14 @@ class UploadServiceImpl implements UploadService {
     private final ApplicationEventPublisher eventPublisher;
     private final TransactionOperations transactionOperations;
     private final AudioProcessing audioProcessing;
+    private final UploadProperties uploadProperties;
 
     @Override
     @Transactional
     public UploadUrlResponse createUpload(UUID trackId, UploadRequest request) {
+        AudioFormat.fromContentType(request.contentType())
+                .orElseThrow(() -> UnsupportedAudioFormatException.forContentType(request.contentType()));
+        verifySize(request.sizeBytes());
         verifyTrackAcceptsUpload(trackId);
         Upload upload = uploadRepository.save(new Upload(trackId, request.contentType(), request.sizeBytes()));
         PresignedUpload presigned = audioStorage.createUploadUrl(
@@ -79,7 +83,7 @@ class UploadServiceImpl implements UploadService {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public UploadResponse uploadFile(UUID trackId, String filename, long sizeBytes, InputStream content) {
         AudioFormat format = AudioFormat.fromFilename(filename)
-                .orElseThrow(() -> new UnsupportedAudioFormatException(filename));
+                .orElseThrow(() -> UnsupportedAudioFormatException.forFilename(filename));
         verifySize(sizeBytes);
         verifyTrackAcceptsUpload(trackId);
 
@@ -114,8 +118,8 @@ class UploadServiceImpl implements UploadService {
         if (sizeBytes <= 0) {
             throw new InvalidUploadSizeException("File is empty");
         }
-        if (sizeBytes > Upload.MAX_SIZE_BYTES) {
-            throw new InvalidUploadSizeException("File size must not exceed 200 MB");
+        if (sizeBytes > uploadProperties.maxSize().toBytes()) {
+            throw new InvalidUploadSizeException(uploadProperties.maxSizeExceededMessage());
         }
     }
 

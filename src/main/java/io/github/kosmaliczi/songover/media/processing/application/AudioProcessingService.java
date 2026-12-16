@@ -18,16 +18,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * Processing fails in one of two ways, and they are handled differently:
- * <ul>
- *     <li>the file is not valid audio: trying again gives the same answer, so the failure is
- *     reported at once;</li>
- *     <li>anything else (storage down, ffprobe missing or too slow) may pass: the exception is
- *     rethrown, the event publication stays unfinished and is resubmitted later. Once the
- *     attempts run out, the failure is reported, so the track does not stay in processing.</li>
- * </ul>
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -59,10 +49,10 @@ class AudioProcessingService implements AudioProcessing {
         try {
             AudioMetadata metadata = processingSlots.run(upload.getId(),
                     () -> audioStorage.withLocalCopy(upload.getObjectKey(), audioProber::probe));
-            log.info("Upload {} is valid audio: {} / {}, {} s",
-                    upload.getId(), metadata.formatName(), metadata.codecName(), metadata.durationSeconds());
+            log.info("Upload {} is valid audio: {} / {}, {} ms",
+                    upload.getId(), metadata.formatName(), metadata.codecName(), metadata.durationMs());
             eventPublisher.publishEvent(
-                    new AudioProcessed(upload.getId(), upload.getTrackId(), metadata.durationSeconds()));
+                    new AudioProcessed(upload.getId(), upload.getTrackId(), metadata.durationMs()));
         } catch (InvalidAudioFileException ex) {
             log.warn("Upload {} is not valid audio: {}", upload.getId(), ex.getMessage());
             eventPublisher.publishEvent(

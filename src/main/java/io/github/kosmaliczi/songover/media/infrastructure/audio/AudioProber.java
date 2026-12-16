@@ -1,5 +1,6 @@
 package io.github.kosmaliczi.songover.media.infrastructure.audio;
 
+import io.github.kosmaliczi.songover.media.upload.domain.model.AudioFormat;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
@@ -9,16 +10,20 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 @Component
 @RequiredArgsConstructor
 public class AudioProber {
 
-    private static final String ALLOWED_FORMATS = "mp3,wav,flac";
+    private static final String ALLOWED_FORMATS = Arrays.stream(AudioFormat.values())
+            .map(AudioFormat::demuxer)
+            .collect(Collectors.joining(","));
     private static final String ALLOWED_PROTOCOLS = "file";
     private static final Executor OUTPUT_READER = task -> Thread.ofVirtual().name("ffprobe-output").start(task);
 
@@ -29,9 +34,9 @@ public class AudioProber {
         FfprobeOutput output = jsonMapper.readValue(run(file.toString()), FfprobeOutput.class);
 
         FfprobeOutput.Stream audioStream = findAudioStream(output);
-        int durationSeconds = parseDuration(output.format());
+        int durationMs = parseDuration(output.format());
 
-        return new AudioMetadata(output.format().formatName(), audioStream.codecName(), durationSeconds);
+        return new AudioMetadata(output.format().formatName(), audioStream.codecName(), durationMs);
     }
 
     private String run(String source) {
@@ -84,16 +89,16 @@ public class AudioProber {
         if (format == null || format.duration() == null) {
             throw new InvalidAudioFileException("Unknown audio duration");
         }
-        long seconds;
+        long milliseconds;
         try {
-            seconds = Math.round(Double.parseDouble(format.duration()));
+            milliseconds = Math.round(Double.parseDouble(format.duration()) * 1000);
         } catch (NumberFormatException ex) {
             throw new InvalidAudioFileException("Unknown audio duration");
         }
-        if (seconds <= 0) {
-            throw new InvalidAudioFileException("Audio is shorter than one second");
+        if (milliseconds <= 0) {
+            throw new InvalidAudioFileException("Audio is shorter than one millisecond");
         }
-        return Math.toIntExact(seconds);
+        return Math.toIntExact(milliseconds);
     }
 
     private CompletableFuture<String> readAsync(InputStream stream) {
