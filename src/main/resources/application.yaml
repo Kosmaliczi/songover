@@ -12,10 +12,20 @@ spring:
     runtime:
       verification-enabled: true
     events:
+      completion-mode: delete
       republish-outstanding-events-on-restart: true
       jdbc:
         schema-initialization:
           enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
 
 songover:
   storage:
