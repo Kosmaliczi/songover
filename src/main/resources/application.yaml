@@ -4,6 +4,12 @@ spring:
   threads:
     virtual:
       enabled: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/songover}
+          audiences: songoverApi
   jpa:
     open-in-view: false
     hibernate:
@@ -26,6 +32,14 @@ management:
   endpoint:
     health:
       show-details: always
+
+springdoc:
+  swagger-ui:
+    oauth:
+      client-id: songoverSwagger
+      use-pkce-with-authorization-code-grant: true
+      additional-query-string-params:
+        prompt: login
 
 songover:
   storage:
