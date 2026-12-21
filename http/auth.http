@@ -1,0 +1,43 @@
+### Token: listener
+POST {{tokenUrl}}
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=password&client_id={{clientId}}&username=listener&password=listener
+
+> {%
+    client.test("listener gets a token", () => client.assert(response.status === 200, "status " + response.status));
+    client.global.set("listenerToken", response.body.access_token);
+%}
+
+### Token: artist
+POST {{tokenUrl}}
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=password&client_id={{clientId}}&username=artist&password=artist
+
+> {%
+    client.test("artist gets a token", () => client.assert(response.status === 200, "status " + response.status));
+    client.global.set("artistToken", response.body.access_token);
+%}
+
+### Token: manager
+POST {{tokenUrl}}
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=password&client_id={{clientId}}&username=manager&password=manager
+
+> {%
+    client.test("manager gets a token", () => client.assert(response.status === 200, "status " + response.status));
+    client.global.set("managerToken", response.body.access_token);
+%}
+
+### Token: admin
+POST {{tokenUrl}}
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=password&client_id={{clientId}}&username=admin&password=admin
+
+> {%
+    client.test("admin gets a token", () => client.assert(response.status === 200, "status " + response.status));
+    client.global.set("adminToken", response.body.access_token);
+%}
