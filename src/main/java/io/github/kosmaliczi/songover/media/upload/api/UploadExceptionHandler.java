@@ -1,5 +1,6 @@
 package io.github.kosmaliczi.songover.media.upload.api;
 
+import io.github.kosmaliczi.songover.common.exception.GlobalExceptionHandler;
 import io.github.kosmaliczi.songover.media.upload.application.UploadProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,6 +23,6 @@ class UploadExceptionHandler {
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     ProblemDetail handleMaxUploadSize(MaxUploadSizeExceededException ex) {
         log.warn("Upload too large: {}", ex.getMessage());
-        return ProblemDetail.forStatusAndDetail(HttpStatus.CONTENT_TOO_LARGE, properties.maxSizeExceededMessage());
+        return GlobalExceptionHandler.problem(HttpStatus.CONTENT_TOO_LARGE, "uploadTooLarge", properties.maxSizeExceededMessage());
     }
 }

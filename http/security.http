@@ -1,0 +1,46 @@
+### Public catalog read without token
+GET {{baseUrl}}/api/v1/artists
+
+> {%
+    client.test("catalog is public", () => client.assert(response.status === 200, "status " + response.status));
+%}
+
+### Write without token
+POST {{baseUrl}}/api/v1/artists
+Content-Type: application/json
+
+{
+  "name": "No Token Band"
+}
+
+> {%
+    client.test("write requires a token", () => {
+        client.assert(response.status === 401, "status " + response.status);
+        client.assert(response.body.code === "unauthorized", "code " + response.body.code);
+        client.assert(response.headers.valueOf("WWW-Authenticate").startsWith("Bearer"), "missing WWW-Authenticate");
+    });
+%}
+
+### Write with invalid token
+POST {{baseUrl}}/api/v1/artists
+Authorization: Bearer not-a-jwt
+Content-Type: application/json
+
+{
+  "name": "Bad Token Band"
+}
+
+> {%
+    client.test("invalid token is rejected", () => {
+        client.assert(response.status === 401, "status " + response.status);
+        client.assert(response.headers.valueOf("WWW-Authenticate").includes("invalid_token"), "missing invalid_token");
+    });
+%}
+
+### Authenticated request reaches the controller
+GET {{baseUrl}}/api/v1/uploads/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{listenerToken}}
+
+> {%
+    client.test("valid token passes security", () => client.assert(response.status === 404, "status " + response.status));
+%}
