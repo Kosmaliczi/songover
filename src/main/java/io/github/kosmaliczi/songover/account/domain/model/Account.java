@@ -19,6 +19,7 @@ import org.hibernate.annotations.UuidGenerator;
 import java.time.Instant;
 import java.util.EnumSet;
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -28,6 +29,8 @@ import java.util.UUID;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Account {
 
+    public static final int MAX_DISPLAY_NAME_LENGTH = 100;
+
     @Id
     @UuidGenerator(style = UuidGenerator.Style.VERSION_7)
     private UUID id;
@@ -35,7 +38,7 @@ public class Account {
     @Column(nullable = false, unique = true, updatable = false)
     private String idpSubject;
 
-    @Column(nullable = false, length = 100)
+    @Column(nullable = false, length = MAX_DISPLAY_NAME_LENGTH)
     private String displayName;
 
     @Column(length = 320)
@@ -67,6 +70,10 @@ public class Account {
     public void syncProfile(String displayName, String email) {
         this.displayName = displayName;
         this.email = email;
+    }
+
+    public boolean hasProfile(String displayName, String email) {
+        return Objects.equals(this.displayName, displayName) && Objects.equals(this.email, email);
     }
 
     public boolean isBlocked() {
