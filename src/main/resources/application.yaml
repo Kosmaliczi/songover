@@ -42,6 +42,9 @@ springdoc:
         prompt: login
 
 songover:
+  artistry:
+    representation:
+      max-total-revenue-share-percent: 50
   storage:
     endpoint: http://localhost:9000
     region: us-east-1
