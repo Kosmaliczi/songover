@@ -20,6 +20,9 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
     @Query("select a from Account a where a.idpSubject = :idpSubject")
     Optional<Account> findByIdpSubjectForUpdate(String idpSubject);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Account> findWithLockById(UUID id);
+
     @Modifying
     @Query(nativeQuery = true, value = """
             INSERT INTO account.account (id, idp_subject, display_name, email, status, created_at)
