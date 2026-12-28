@@ -70,7 +70,22 @@ public class Track {
     }
 
     public void unpublish() {
+        if (status == TrackStatus.BLOCKED) {
+            throw new InvalidTrackStatusTransitionException(id, status, TrackStatus.UNPUBLISHED);
+        }
         changeStatus(TrackStatus.UNPUBLISHED);
+    }
+
+    public void block() {
+        changeStatus(TrackStatus.BLOCKED);
+    }
+
+    public void unblock() {
+        TrackStatus target = durationMs == null ? TrackStatus.DRAFT : TrackStatus.UNPUBLISHED;
+        if (status != TrackStatus.BLOCKED) {
+            throw new InvalidTrackStatusTransitionException(id, status, target);
+        }
+        changeStatus(target);
     }
 
     public void startProcessing() {
@@ -85,6 +100,10 @@ public class Track {
 
     public void markAsFailed() {
         changeStatus(TrackStatus.FAILED);
+    }
+
+    public boolean isPublished() {
+        return status == TrackStatus.PUBLISHED;
     }
 
     public boolean canStartProcessing() {
