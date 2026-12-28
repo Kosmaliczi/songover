@@ -14,7 +14,7 @@ class RealmRoleConverter implements Converter<Jwt, Collection<GrantedAuthority>>
     private static final String REALM_ACCESS_CLAIM = "realm_access";
     private static final String ROLES_KEY = "roles";
     private static final String ADMIN_REALM_ROLE = "admin";
-    private static final GrantedAuthority ADMIN_AUTHORITY = new SimpleGrantedAuthority("ROLE_ADMIN");
+    static final GrantedAuthority ADMIN_AUTHORITY = new SimpleGrantedAuthority("ROLE_ADMIN");
 
     @Override
     public Collection<GrantedAuthority> convert(Jwt jwt) {

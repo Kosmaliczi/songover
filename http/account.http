@@ -1,0 +1,29 @@
+### My account as listener
+GET {{baseUrl}}/api/v1/me
+Authorization: Bearer {{listenerToken}}
+
+> {%
+    client.test("listener has an account without extra roles", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.email === "listener@songover.local", "email " + response.body.email);
+        client.assert(response.body.roles.length === 0, "roles " + response.body.roles);
+    });
+%}
+
+### My account as admin
+GET {{baseUrl}}/api/v1/me
+Authorization: Bearer {{adminToken}}
+
+> {%
+    client.test("admin role comes from the token", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.roles.includes("ADMIN"), "roles " + response.body.roles);
+    });
+%}
+
+### My account without token
+GET {{baseUrl}}/api/v1/me
+
+> {%
+    client.test("me requires a token", () => client.assert(response.status === 401, "status " + response.status));
+%}

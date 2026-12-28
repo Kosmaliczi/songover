@@ -1,5 +1,6 @@
 package io.github.kosmaliczi.songover.common.security;
 
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -7,7 +8,9 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 
 @Configuration
 class SecurityConfig {
@@ -28,7 +31,9 @@ class SecurityConfig {
     };
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityProblemHandler problemHandler) {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityProblemHandler problemHandler,
+                                            CurrentUserProvider currentUserProvider,
+                                            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) {
         return http
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -43,6 +48,8 @@ class SecurityConfig {
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint(problemHandler)
                         .accessDeniedHandler(problemHandler))
+                .addFilterAfter(new CurrentUserFilter(currentUserProvider, exceptionResolver),
+                        BearerTokenAuthenticationFilter.class)
                 .build();
     }
 
