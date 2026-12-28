@@ -21,6 +21,8 @@ class SecurityConfig {
             "/api/v1/tracks/**"
     };
 
+    private static final String ADMIN_ENDPOINTS = "/api/v1/admin/**";
+
     private static final String[] PUBLIC_ENDPOINTS = {
             "/error",
             "/swagger-ui.html",
@@ -40,6 +42,7 @@ class SecurityConfig {
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers(HttpMethod.GET, PUBLIC_CATALOG_READS).permitAll()
                         .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
+                        .requestMatchers(ADMIN_ENDPOINTS).hasRole(UserRole.ADMIN.name())
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(resourceServer -> resourceServer
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
