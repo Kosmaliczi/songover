@@ -4,13 +4,16 @@ import io.github.kosmaliczi.songover.catalog.album.api.dto.AlbumPatchRequest;
 import io.github.kosmaliczi.songover.catalog.album.api.dto.AlbumRequest;
 import io.github.kosmaliczi.songover.catalog.album.api.dto.AlbumResponse;
 import io.github.kosmaliczi.songover.catalog.album.application.AlbumService;
+import io.github.kosmaliczi.songover.common.pagination.PageQuery;
+import io.github.kosmaliczi.songover.common.security.CurrentUser;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -21,8 +24,9 @@ public class AlbumController {
     private final AlbumService albumService;
 
     @GetMapping
-    public ResponseEntity<List<AlbumResponse>> getAlbums(@RequestParam(required = false) UUID artistId) {
-        return ResponseEntity.ok(albumService.getAlbums(artistId));
+    public ResponseEntity<PagedModel<AlbumResponse>> getAlbums(@RequestParam(required = false) UUID artistId,
+                                                               @Valid @ParameterObject PageQuery pageQuery) {
+        return ResponseEntity.ok(new PagedModel<>(albumService.getAlbums(artistId, pageQuery)));
     }
 
     @GetMapping("/{albumId}")
@@ -31,19 +35,20 @@ public class AlbumController {
     }
 
     @PostMapping
-    public ResponseEntity<AlbumResponse> addAlbum(@Valid @RequestBody AlbumRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(albumService.addAlbum(request));
+    public ResponseEntity<AlbumResponse> addAlbum(CurrentUser currentUser, @Valid @RequestBody AlbumRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(albumService.addAlbum(currentUser, request));
     }
 
     @PatchMapping("/{albumId}")
-    public ResponseEntity<AlbumResponse> patchAlbum(@PathVariable UUID albumId,
+    public ResponseEntity<AlbumResponse> patchAlbum(CurrentUser currentUser,
+                                                    @PathVariable UUID albumId,
                                                     @Valid @RequestBody AlbumPatchRequest request) {
-        return ResponseEntity.ok(albumService.patchAlbumById(request, albumId));
+        return ResponseEntity.ok(albumService.patchAlbumById(currentUser, request, albumId));
     }
 
     @DeleteMapping("/{albumId}")
-    public ResponseEntity<Void> deleteAlbum(@PathVariable UUID albumId) {
-        albumService.deleteAlbumById(albumId);
+    public ResponseEntity<Void> deleteAlbum(CurrentUser currentUser, @PathVariable UUID albumId) {
+        albumService.deleteAlbumById(currentUser, albumId);
         return ResponseEntity.noContent().build();
     }
 }
