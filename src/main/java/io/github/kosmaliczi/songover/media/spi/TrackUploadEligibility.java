@@ -1,19 +1,14 @@
 package io.github.kosmaliczi.songover.media.spi;
 
+import io.github.kosmaliczi.songover.common.security.CurrentUser;
+
 import java.util.UUID;
 
 public interface TrackUploadEligibility {
 
-    /**
-     * Read-only pre-check. Lets an upload fail fast before the file is sent,
-     * but does not reserve anything, so the answer can be outdated a moment later.
-     */
-    UploadEligibility check(UUID trackId);
+    boolean canManage(CurrentUser currentUser, UUID trackId);
 
-    /**
-     * Moves the track to processing if it still accepts an upload. Must run inside
-     * the caller's transaction: the track row stays locked until that transaction ends,
-     * so two uploads for the same track cannot both be accepted.
-     */
-    UploadEligibility reserveForProcessing(UUID trackId);
+    UploadEligibility check(CurrentUser currentUser, UUID trackId);
+
+    UploadEligibility reserveForProcessing(CurrentUser currentUser, UUID trackId);
 }

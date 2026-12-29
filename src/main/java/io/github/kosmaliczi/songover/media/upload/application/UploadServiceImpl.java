@@ -1,5 +1,6 @@
 package io.github.kosmaliczi.songover.media.upload.application;
 
+import io.github.kosmaliczi.songover.common.security.CurrentUser;
 import io.github.kosmaliczi.songover.media.api.AudioProcessing;
 import io.github.kosmaliczi.songover.media.events.UploadCompleted;
 import io.github.kosmaliczi.songover.media.infrastructure.storage.AudioStorage;
@@ -15,6 +16,7 @@ import io.github.kosmaliczi.songover.media.upload.domain.exception.InvalidUpload
 import io.github.kosmaliczi.songover.media.upload.domain.exception.TrackNotAcceptingUploadException;
 import io.github.kosmaliczi.songover.media.upload.domain.exception.UnsupportedAudioFormatException;
 import io.github.kosmaliczi.songover.media.upload.domain.exception.UploadNotFoundException;
+import io.github.kosmaliczi.songover.media.upload.domain.exception.UploadTrackAccessDeniedException;
 import io.github.kosmaliczi.songover.media.upload.domain.exception.UploadTrackNotFoundException;
 import io.github.kosmaliczi.songover.media.upload.domain.model.AudioFormat;
 import io.github.kosmaliczi.songover.media.upload.domain.model.Upload;
@@ -47,11 +49,11 @@ class UploadServiceImpl implements UploadService {
 
     @Override
     @Transactional
-    public UploadUrlResponse createUpload(UUID trackId, UploadRequest request) {
+    public UploadUrlResponse createUpload(CurrentUser currentUser, UUID trackId, UploadRequest request) {
         AudioFormat.fromContentType(request.contentType())
                 .orElseThrow(() -> UnsupportedAudioFormatException.forContentType(request.contentType()));
         verifySize(request.sizeBytes());
-        verifyTrackAcceptsUpload(trackId);
+        verifyTrackAcceptsUpload(currentUser, trackId);
         Upload upload = uploadRepository.save(new Upload(trackId, request.contentType(), request.sizeBytes()));
         PresignedUpload presigned = audioStorage.createUploadUrl(
                 upload.getObjectKey(), upload.getContentType(), upload.getSizeBytes());
@@ -60,8 +62,8 @@ class UploadServiceImpl implements UploadService {
 
     @Override
     @Transactional
-    public UploadResponse completeUpload(UUID uploadId) {
-        Upload upload = findUpload(uploadId);
+    public UploadResponse completeUpload(CurrentUser currentUser, UUID uploadId) {
+        Upload upload = findManagedUpload(currentUser, uploadId);
         boolean fileMatches = audioStorage.findObjectSize(upload.getObjectKey())
                 .filter(size -> size == upload.getSizeBytes())
                 .isPresent();
@@ -69,30 +71,26 @@ class UploadServiceImpl implements UploadService {
             throw new FileNotUploadedException(uploadId);
         }
         upload.markAsUploaded();
-        reserveTrack(upload.getTrackId());
+        reserveTrack(currentUser, upload.getTrackId());
         requestProcessing(upload);
         return uploadMapper.toResponse(upload);
     }
 
-    /**
-     * Sends the file to storage outside any database transaction, so a large upload
-     * does not hold a connection. The upload record is saved only after the file is stored.
-     * If the track no longer accepts the upload at that point, the stored file is removed.
-     */
     @Override
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public UploadResponse uploadFile(UUID trackId, String filename, long sizeBytes, InputStream content) {
+    public UploadResponse uploadFile(CurrentUser currentUser, UUID trackId, String filename,
+                                     long sizeBytes, InputStream content) {
         AudioFormat format = AudioFormat.fromFilename(filename)
                 .orElseThrow(() -> UnsupportedAudioFormatException.forFilename(filename));
         verifySize(sizeBytes);
-        verifyTrackAcceptsUpload(trackId);
+        verifyTrackAcceptsUpload(currentUser, trackId);
 
         Upload upload = new Upload(trackId, format.contentType(), sizeBytes);
         audioStorage.putObject(upload.getObjectKey(), upload.getContentType(), sizeBytes, content);
 
         try {
             return transactionOperations.execute(status -> {
-                reserveTrack(trackId);
+                reserveTrack(currentUser, trackId);
                 upload.markAsUploaded();
                 Upload saved = uploadRepository.save(upload);
                 requestProcessing(saved);
@@ -105,12 +103,13 @@ class UploadServiceImpl implements UploadService {
     }
 
     @Override
-    public UploadResponse getUploadById(UUID uploadId) {
-        return uploadMapper.toResponse(findUpload(uploadId));
+    public UploadResponse getUploadById(CurrentUser currentUser, UUID uploadId) {
+        return uploadMapper.toResponse(findManagedUpload(currentUser, uploadId));
     }
 
-    private Upload findUpload(UUID uploadId) {
+    private Upload findManagedUpload(CurrentUser currentUser, UUID uploadId) {
         return uploadRepository.findById(uploadId)
+                .filter(upload -> trackUploadEligibility.canManage(currentUser, upload.getTrackId()))
                 .orElseThrow(() -> new UploadNotFoundException(uploadId));
     }
 
@@ -123,13 +122,8 @@ class UploadServiceImpl implements UploadService {
         }
     }
 
-    /**
-     * Must run inside the transaction that marks the upload as uploaded. Reserving the track
-     * locks its row, so of two concurrent uploads only the first one is accepted; the second
-     * one sees the track already in processing and its transaction is rolled back.
-     */
-    private void reserveTrack(UUID trackId) {
-        throwIfNotEligible(trackId, trackUploadEligibility.reserveForProcessing(trackId));
+    private void reserveTrack(CurrentUser currentUser, UUID trackId) {
+        throwIfNotEligible(trackId, trackUploadEligibility.reserveForProcessing(currentUser, trackId));
     }
 
     private void requestProcessing(Upload upload) {
@@ -145,13 +139,14 @@ class UploadServiceImpl implements UploadService {
         }
     }
 
-    private void verifyTrackAcceptsUpload(UUID trackId) {
-        throwIfNotEligible(trackId, trackUploadEligibility.check(trackId));
+    private void verifyTrackAcceptsUpload(CurrentUser currentUser, UUID trackId) {
+        throwIfNotEligible(trackId, trackUploadEligibility.check(currentUser, trackId));
     }
 
     private void throwIfNotEligible(UUID trackId, UploadEligibility eligibility) {
         switch (eligibility) {
             case TRACK_NOT_FOUND -> throw new UploadTrackNotFoundException(trackId);
+            case TRACK_ACCESS_DENIED -> throw new UploadTrackAccessDeniedException(trackId);
             case TRACK_NOT_ACCEPTING_UPLOAD -> throw new TrackNotAcceptingUploadException(trackId);
             case ELIGIBLE -> {
             }

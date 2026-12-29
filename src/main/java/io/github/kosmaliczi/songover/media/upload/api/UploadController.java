@@ -4,6 +4,7 @@ import io.github.kosmaliczi.songover.media.upload.api.dto.UploadRequest;
 import io.github.kosmaliczi.songover.media.upload.api.dto.UploadResponse;
 import io.github.kosmaliczi.songover.media.upload.api.dto.UploadUrlResponse;
 import io.github.kosmaliczi.songover.media.upload.application.UploadService;
+import io.github.kosmaliczi.songover.common.security.CurrentUser;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -33,22 +34,22 @@ public class UploadController {
     private final UploadService uploadService;
 
     @PostMapping("/tracks/{trackId}/uploads")
-    public ResponseEntity<UploadUrlResponse> createUpload(@PathVariable UUID trackId,
+    public ResponseEntity<UploadUrlResponse> createUpload(CurrentUser currentUser,
+                                                          @PathVariable UUID trackId,
                                                           @Valid @RequestBody UploadRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(uploadService.createUpload(trackId, request));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(uploadService.createUpload(currentUser, trackId, request));
     }
 
-    /**
-     * One-step upload: the file goes through the application to storage and processing starts right away.
-     * Swagger UI shows a file picker for this endpoint.
-     */
     @PostMapping(value = "/tracks/{trackId}/audio", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public ResponseEntity<UploadResponse> uploadAudio(@PathVariable UUID trackId,
+    public ResponseEntity<UploadResponse> uploadAudio(CurrentUser currentUser,
+                                                      @PathVariable UUID trackId,
                                                       @RequestPart("file") MultipartFile file) throws IOException {
         UploadResponse response;
         try (InputStream content = file.getInputStream()) {
-            response = uploadService.uploadFile(trackId, file.getOriginalFilename(), file.getSize(), content);
+            response = uploadService.uploadFile(
+                    currentUser, trackId, file.getOriginalFilename(), file.getSize(), content);
         }
         URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
                 .path("/api/v1/uploads/{uploadId}")
@@ -58,12 +59,12 @@ public class UploadController {
     }
 
     @PostMapping("/uploads/{uploadId}/complete")
-    public ResponseEntity<UploadResponse> completeUpload(@PathVariable UUID uploadId) {
-        return ResponseEntity.ok(uploadService.completeUpload(uploadId));
+    public ResponseEntity<UploadResponse> completeUpload(CurrentUser currentUser, @PathVariable UUID uploadId) {
+        return ResponseEntity.ok(uploadService.completeUpload(currentUser, uploadId));
     }
 
     @GetMapping("/uploads/{uploadId}")
-    public ResponseEntity<UploadResponse> getUploadById(@PathVariable UUID uploadId) {
-        return ResponseEntity.ok(uploadService.getUploadById(uploadId));
+    public ResponseEntity<UploadResponse> getUploadById(CurrentUser currentUser, @PathVariable UUID uploadId) {
+        return ResponseEntity.ok(uploadService.getUploadById(currentUser, uploadId));
     }
 }
