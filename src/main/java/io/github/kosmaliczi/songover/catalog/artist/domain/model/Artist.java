@@ -1,5 +1,6 @@
 package io.github.kosmaliczi.songover.catalog.artist.domain.model;
 
+import io.github.kosmaliczi.songover.catalog.artist.domain.exception.ArtistInactiveException;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -28,6 +29,10 @@ public class Artist {
     @Column(length = 1000)
     private String description;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private ArtistStatus status;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -37,6 +42,25 @@ public class Artist {
     public Artist(String name, String description) {
         this.name = name;
         this.description = description;
+        this.status = ArtistStatus.ACTIVE;
         this.createdAt = Instant.now();
+    }
+
+    public boolean isActive() {
+        return status == ArtistStatus.ACTIVE;
+    }
+
+    public void ensureActive() {
+        if (!isActive()) {
+            throw new ArtistInactiveException(id);
+        }
+    }
+
+    public void deactivate() {
+        this.status = ArtistStatus.INACTIVE;
+    }
+
+    public void activate() {
+        this.status = ArtistStatus.ACTIVE;
     }
 }

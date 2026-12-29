@@ -9,6 +9,8 @@ public enum AuditAction {
     ARTIST_CREATED(AuditTargetType.ARTIST),
     ARTIST_UPDATED(AuditTargetType.ARTIST),
     ARTIST_DELETED(AuditTargetType.ARTIST),
+    ARTIST_DEACTIVATED(AuditTargetType.ARTIST),
+    ARTIST_ACTIVATED(AuditTargetType.ARTIST),
     ALBUM_CREATED(AuditTargetType.ALBUM),
     ALBUM_UPDATED(AuditTargetType.ALBUM),
     ALBUM_DELETED(AuditTargetType.ALBUM),

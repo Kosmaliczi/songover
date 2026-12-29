@@ -31,6 +31,12 @@ public interface TrackRepository extends JpaRepository<Track, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Track> findWithLockById(UUID id);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    List<Track> findAllWithLockByArtistIdOrderById(UUID artistId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    List<Track> findAllWithLockByAlbumIdOrderById(UUID albumId);
+
     List<Track> findAllByStatusAndProcessingStartedAtBefore(TrackStatus status, Instant startedBefore);
 
     boolean existsByAlbumIdAndTrackNumberAndIdNot(UUID albumId, Integer trackNumber, UUID trackId);

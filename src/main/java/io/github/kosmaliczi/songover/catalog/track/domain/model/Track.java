@@ -106,6 +106,10 @@ public class Track {
         return status == TrackStatus.PUBLISHED;
     }
 
+    public boolean hasModerationOrPublicationHistory() {
+        return status == TrackStatus.PUBLISHED || status == TrackStatus.UNPUBLISHED || status == TrackStatus.BLOCKED;
+    }
+
     public boolean canStartProcessing() {
         return status.canTransitionTo(TrackStatus.PROCESSING);
     }
