@@ -1,33 +1,19 @@
 package io.github.kosmaliczi.songover.media.infrastructure.audio;
 
-import io.github.kosmaliczi.songover.media.upload.domain.model.AudioFormat;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.Executor;
-import java.util.concurrent.TimeUnit;
-import java.util.stream.Collectors;
 
 @Component
 @RequiredArgsConstructor
 public class AudioProber {
 
-    private static final String ALLOWED_FORMATS = Arrays.stream(AudioFormat.values())
-            .map(AudioFormat::demuxer)
-            .collect(Collectors.joining(","));
-    private static final String ALLOWED_PROTOCOLS = "file";
-    private static final Executor OUTPUT_READER = task -> Thread.ofVirtual().name("ffprobe-output").start(task);
-
     private final FfprobeProperties properties;
+    private final ExternalProcess externalProcess;
     private final JsonMapper jsonMapper;
 
     public AudioMetadata probe(Path file) {
@@ -40,39 +26,18 @@ public class AudioProber {
     }
 
     private String run(String source) {
-        List<String> command = List.of(
+        List<String> command = new ArrayList<>(List.of(
                 properties.path(), "-v", "error",
-                "-print_format", "json", "-show_format", "-show_streams",
-                "-format_whitelist", ALLOWED_FORMATS,
-                "-protocol_whitelist", ALLOWED_PROTOCOLS,
-                source);
+                "-print_format", "json", "-show_format", "-show_streams"));
+        command.addAll(InputRestrictions.OPTIONS);
+        command.add(source);
 
-        Process process;
-        try {
-            process = new ProcessBuilder(command).start();
-        } catch (IOException ex) {
-            throw new IllegalStateException("Could not start ffprobe at '" + properties.path() + "'", ex);
-        }
-
-        CompletableFuture<String> stdout = readAsync(process.getInputStream());
-        CompletableFuture<String> stderr = readAsync(process.getErrorStream());
-
-        try {
-            if (!process.waitFor(properties.timeout().toMillis(), TimeUnit.MILLISECONDS)) {
-                process.destroyForcibly();
-                throw new IllegalStateException("ffprobe timed out after " + properties.timeout());
-            }
-        } catch (InterruptedException ex) {
-            process.destroyForcibly();
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interrupted while waiting for ffprobe", ex);
-        }
-
-        if (process.exitValue() != 0) {
-            String error = stderr.join().replace(source, "<file>").strip();
+        ExternalProcess.Result result = externalProcess.run("ffprobe", command, properties.timeout());
+        if (result.failed()) {
+            String error = result.stderr().replace(source, "<file>").strip();
             throw new InvalidAudioFileException("ffprobe could not read the file: " + error);
         }
-        return stdout.join();
+        return result.stdout();
     }
 
     private FfprobeOutput.Stream findAudioStream(FfprobeOutput output) {
@@ -99,15 +64,5 @@ public class AudioProber {
             throw new InvalidAudioFileException("Audio is shorter than one millisecond");
         }
         return Math.toIntExact(milliseconds);
-    }
-
-    private CompletableFuture<String> readAsync(InputStream stream) {
-        return CompletableFuture.supplyAsync(() -> {
-            try (stream) {
-                return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
-            } catch (IOException ex) {
-                throw new UncheckedIOException(ex);
-            }
-        }, OUTPUT_READER);
     }
 }
