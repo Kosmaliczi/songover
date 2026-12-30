@@ -90,6 +90,7 @@ public class Track {
 
     public void startProcessing() {
         changeStatus(TrackStatus.PROCESSING);
+        this.durationMs = null;
         this.processingStartedAt = Instant.now();
     }
 
