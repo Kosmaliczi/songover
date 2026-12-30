@@ -51,4 +51,9 @@ public class ArtistController {
         artistService.deleteArtistById(currentUser, artistId);
         return ResponseEntity.noContent().build();
     }
+
+    @PostMapping("/{artistId}/activate")
+    public ResponseEntity<ArtistResponse> activateArtist(CurrentUser currentUser, @PathVariable UUID artistId) {
+        return ResponseEntity.ok(artistService.activateArtist(currentUser, artistId));
+    }
 }

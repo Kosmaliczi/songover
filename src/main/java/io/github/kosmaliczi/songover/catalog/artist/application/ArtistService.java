@@ -22,4 +22,6 @@ public interface ArtistService {
     ArtistResponse patchArtistById(CurrentUser currentUser, ArtistPatchRequest request, UUID artistId);
 
     void deleteArtistById(CurrentUser currentUser, UUID artistId);
+
+    ArtistResponse activateArtist(CurrentUser currentUser, UUID artistId);
 }

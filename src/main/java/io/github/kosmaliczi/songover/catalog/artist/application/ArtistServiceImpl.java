@@ -10,6 +10,7 @@ import io.github.kosmaliczi.songover.catalog.artist.domain.exception.ArtistAlrea
 import io.github.kosmaliczi.songover.catalog.artist.domain.exception.ArtistNotFoundException;
 import io.github.kosmaliczi.songover.catalog.artist.domain.exception.ArtistRoleRequiredException;
 import io.github.kosmaliczi.songover.catalog.artist.domain.model.Artist;
+import io.github.kosmaliczi.songover.catalog.artist.domain.model.ArtistStatus;
 import io.github.kosmaliczi.songover.catalog.artist.domain.repository.ArtistRepository;
 import io.github.kosmaliczi.songover.common.audit.AuditAction;
 import io.github.kosmaliczi.songover.common.audit.AuditLog;
@@ -35,11 +36,12 @@ class ArtistServiceImpl implements ArtistService {
     private final ArtistMapper artistMapper;
     private final ArtistAccess artistAccess;
     private final ArtistMembership artistMembership;
+    private final ArtistRemoval artistRemoval;
     private final AuditLog auditLog;
 
     @Override
     public Page<ArtistResponse> getArtists(PageQuery pageQuery) {
-        return artistRepository.findAll(pageQuery.sortedBy(BY_NAME))
+        return artistRepository.findAllByStatus(ArtistStatus.ACTIVE, pageQuery.sortedBy(BY_NAME))
                 .map(artistMapper::toResponse);
     }
 
@@ -51,7 +53,10 @@ class ArtistServiceImpl implements ArtistService {
 
     @Override
     public ArtistResponse getArtistById(UUID artistId) {
-        return artistMapper.toResponse(findArtist(artistId));
+        return artistRepository.findById(artistId)
+                .filter(Artist::isActive)
+                .map(artistMapper::toResponse)
+                .orElseThrow(() -> new ArtistNotFoundException(artistId));
     }
 
     @Override
@@ -85,11 +90,26 @@ class ArtistServiceImpl implements ArtistService {
     @Override
     @Transactional
     public void deleteArtistById(CurrentUser currentUser, UUID artistId) {
-        Artist artist = findArtist(artistId);
+        Artist artist = findArtistForUpdate(artistId);
         artistAccess.ensureOwner(currentUser, artistId);
-        artistMembership.removeArtist(artistId);
-        artistRepository.delete(artist);
-        auditLog.record(currentUser, AuditAction.ARTIST_DELETED, artistId, artistId);
+        artistRemoval.deleteOrDeactivate(currentUser, artist);
+    }
+
+    @Override
+    @Transactional
+    public ArtistResponse activateArtist(CurrentUser currentUser, UUID artistId) {
+        Artist artist = findArtistForUpdate(artistId);
+        artistAccess.ensureOwner(currentUser, artistId);
+        if (!artist.isActive()) {
+            artist.activate();
+            auditLog.record(currentUser, AuditAction.ARTIST_ACTIVATED, artistId, artistId);
+        }
+        return artistMapper.toResponse(artist);
+    }
+
+    private Artist findArtistForUpdate(UUID artistId) {
+        return artistRepository.findWithLockById(artistId)
+                .orElseThrow(() -> new ArtistNotFoundException(artistId));
     }
 
     private Artist findArtist(UUID artistId) {

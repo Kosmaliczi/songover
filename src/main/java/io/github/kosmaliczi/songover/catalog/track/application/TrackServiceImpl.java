@@ -99,9 +99,10 @@ class TrackServiceImpl implements TrackService {
     @Override
     @Transactional
     public TrackResponse addTrack(CurrentUser currentUser, TrackRequest request) {
-        Artist artist = artistRepository.findById(request.artistId())
+        Artist artist = artistRepository.findWithLockById(request.artistId())
                 .orElseThrow(() -> new ArtistNotFoundException(request.artistId()));
         artistAccess.ensureCanManage(currentUser, artist.getId());
+        artist.ensureActive();
         Track track = trackRepository.save(new Track(request.title(), request.explicit(), artist));
         audit(currentUser, AuditAction.TRACK_CREATED, track);
         return trackMapper.toResponse(track);
@@ -131,6 +132,8 @@ class TrackServiceImpl implements TrackService {
     @Transactional
     public TrackResponse publishTrack(CurrentUser currentUser, UUID trackId) {
         Track track = findManagedTrack(currentUser, trackId);
+        artistRepository.findWithLockById(track.getArtist().getId())
+                .ifPresent(Artist::ensureActive);
         track.publish();
         audit(currentUser, AuditAction.TRACK_PUBLISHED, track);
         eventPublisher.publishEvent(new TrackPublished(trackId, track.getArtist().getId()));
