@@ -57,16 +57,21 @@ public class AudioStorage {
         s3Client.putObject(objectRequest, RequestBody.fromInputStream(content, sizeBytes));
     }
 
+    public void putFile(String objectKey, String contentType, Path file) {
+        PutObjectRequest objectRequest = PutObjectRequest.builder()
+                .bucket(properties.bucket())
+                .key(objectKey)
+                .contentType(contentType)
+                .build();
+        s3Client.putObject(objectRequest, RequestBody.fromFile(file));
+    }
+
     public void deleteObject(String objectKey) {
         s3Client.deleteObject(request -> request
                 .bucket(properties.bucket())
                 .key(objectKey));
     }
 
-    /**
-     * Removes every object whose key starts with the prefix. Deleting a key that is already
-     * gone is not an error in S3, so the call can safely be repeated after a partial failure.
-     */
     public int deleteAllWithPrefix(String prefix) {
         int deleted = 0;
         for (S3Object object : s3Client.listObjectsV2Paginator(request -> request

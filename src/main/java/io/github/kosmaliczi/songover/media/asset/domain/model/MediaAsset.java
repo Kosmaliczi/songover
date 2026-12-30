@@ -13,6 +13,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -39,6 +40,12 @@ public class MediaAsset {
     @Column(nullable = false, length = 20)
     private MediaAssetStatus status;
 
+    @Column(precision = 5, scale = 2)
+    private BigDecimal loudnessLufs;
+
+    @Column(precision = 5, scale = 2)
+    private BigDecimal truePeakDbtp;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -51,6 +58,19 @@ public class MediaAsset {
 
     public String newOriginalKey() {
         return storagePrefix + "original/" + UUID.randomUUID();
+    }
+
+    public String streamKey(UUID uploadId) {
+        return storagePrefix + "stream/" + uploadId + ".m4a";
+    }
+
+    public String waveformKey(UUID uploadId) {
+        return storagePrefix + "waveform/" + uploadId + ".json";
+    }
+
+    public void updateLoudness(BigDecimal loudnessLufs, BigDecimal truePeakDbtp) {
+        this.loudnessLufs = loudnessLufs;
+        this.truePeakDbtp = truePeakDbtp;
     }
 
     public void markAsProcessing() {

@@ -4,6 +4,7 @@ import io.github.kosmaliczi.songover.media.api.MediaCleanup;
 import io.github.kosmaliczi.songover.media.api.MediaOwner;
 import io.github.kosmaliczi.songover.media.asset.domain.model.MediaAsset;
 import io.github.kosmaliczi.songover.media.asset.domain.repository.MediaAssetRepository;
+import io.github.kosmaliczi.songover.media.asset.domain.repository.RenditionRepository;
 import io.github.kosmaliczi.songover.media.infrastructure.storage.AudioStorage;
 import io.github.kosmaliczi.songover.media.upload.domain.repository.UploadRepository;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 class MediaCleanupService implements MediaCleanup {
 
     private final MediaAssetRepository mediaAssetRepository;
+    private final RenditionRepository renditionRepository;
     private final UploadRepository uploadRepository;
     private final AudioStorage audioStorage;
     private final ApplicationEventPublisher eventPublisher;
@@ -38,6 +40,7 @@ class MediaCleanupService implements MediaCleanup {
 
     private void discard(MediaAsset asset) {
         int files = audioStorage.deleteAllWithPrefix(asset.getStoragePrefix());
+        renditionRepository.deleteAllByAssetId(asset.getId());
         uploadRepository.deleteAllByAssetId(asset.getId());
         mediaAssetRepository.delete(asset);
         log.info("Media of deleted {} {} removed, {} file(s)", asset.getOwnerType(), asset.getOwnerId(), files);
