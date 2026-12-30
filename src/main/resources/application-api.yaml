@@ -1,0 +1,3 @@
+songover:
+  processing:
+    worker-enabled: false
