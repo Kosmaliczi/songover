@@ -52,9 +52,6 @@ public class Upload {
 
     private Instant uploadedAt;
 
-    @Column(nullable = false)
-    private int processingAttempts;
-
     @Version
     private Long version;
 
@@ -73,9 +70,5 @@ public class Upload {
         }
         this.status = UploadStatus.UPLOADED;
         this.uploadedAt = Instant.now();
-    }
-
-    public int registerProcessingAttempt() {
-        return ++processingAttempts;
     }
 }

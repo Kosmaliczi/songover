@@ -1,8 +1,8 @@
 package io.github.kosmaliczi.songover.media.processing.application;
 
-import java.util.UUID;
+import io.github.kosmaliczi.songover.media.upload.domain.model.Upload;
 
 public interface AudioProcessing {
 
-    void requestProcessing(UUID uploadId);
+    void requestProcessing(Upload upload);
 }
