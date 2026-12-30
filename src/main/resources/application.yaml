@@ -55,6 +55,13 @@ songover:
   ffprobe:
     path: ffprobe
     timeout: 30s
+  ffmpeg:
+    path: ffmpeg
+    timeout: 5m
+    stream-bitrate-kbps: 256
+    target-loudness-lufs: -14
+    max-true-peak-dbtp: -1
+    waveform-points: 1000
   upload:
     max-size: 200MB
   processing:
