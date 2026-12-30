@@ -141,7 +141,7 @@ class UploadServiceImpl implements UploadService {
     private void requestProcessing(Upload upload) {
         MediaAsset asset = upload.getAsset();
         asset.markAsProcessing();
-        audioProcessing.requestProcessing(upload.getId());
+        audioProcessing.requestProcessing(upload);
         eventPublisher.publishEvent(new UploadCompleted(upload.getId(), asset.getOwnerType(), asset.getOwnerId()));
     }
 

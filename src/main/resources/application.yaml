@@ -65,8 +65,13 @@ songover:
   upload:
     max-size: 200MB
   processing:
+    worker-enabled: true
     max-attempts: 5
     concurrency: 2
+    poll-interval: 1s
+    retry-delay: 1m
+    lease: 1m
+    lease-renewal-interval: 20s
   events:
     resubmission:
       interval: 1m

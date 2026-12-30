@@ -1,13 +1,14 @@
 package io.github.kosmaliczi.songover.media.processing.application;
 
 import io.github.kosmaliczi.songover.media.asset.domain.model.RenditionKind;
-import io.github.kosmaliczi.songover.media.infrastructure.audio.AudioMetadata;
 import io.github.kosmaliczi.songover.media.infrastructure.audio.AudioProber;
 import io.github.kosmaliczi.songover.media.infrastructure.audio.AudioTranscoder;
 import io.github.kosmaliczi.songover.media.infrastructure.audio.TranscodedAudio;
 import io.github.kosmaliczi.songover.media.infrastructure.audio.WaveformGenerator;
 import io.github.kosmaliczi.songover.media.infrastructure.storage.AudioStorage;
+import io.github.kosmaliczi.songover.media.processing.domain.model.ProcessingJob;
 import io.github.kosmaliczi.songover.media.upload.domain.model.Upload;
+import io.github.kosmaliczi.songover.media.upload.domain.repository.UploadRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -18,52 +19,84 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
+import java.util.Optional;
+import java.util.function.BiFunction;
 
 @Slf4j
 @Component
 @RequiredArgsConstructor
 class AudioPipeline {
 
-    private final ProcessingSlots processingSlots;
+    private final UploadRepository uploadRepository;
     private final AudioStorage audioStorage;
     private final AudioProber audioProber;
     private final AudioTranscoder audioTranscoder;
     private final WaveformGenerator waveformGenerator;
+    private final ProcessingResults processingResults;
 
-    ProcessedAudio process(Upload upload) {
-        return processingSlots.run(upload.getId(),
-                () -> audioStorage.withLocalCopy(upload.getObjectKey(), source -> process(upload, source)));
-    }
-
-    private ProcessedAudio process(Upload upload, Path source) {
-        AudioMetadata metadata = audioProber.probe(source);
-        Path workDirectory = createWorkDirectory();
-        try {
-            Path streamFile = workDirectory.resolve("stream.m4a");
-            TranscodedAudio stream = audioTranscoder.transcode(source, streamFile);
-            byte[] waveform = waveformGenerator.generate(source, workDirectory);
-            return new ProcessedAudio(metadata, stream.sourceLoudness(), List.of(
-                    storeStream(upload, stream, streamFile),
-                    storeWaveform(upload, waveform)));
-        } finally {
-            delete(workDirectory);
+    void run(ProcessingJob job) {
+        Optional<Upload> found = uploadRepository.findWithAssetById(job.getUploadId());
+        if (found.isEmpty()) {
+            log.warn("Upload {} no longer exists, processing skipped", job.getUploadId());
+            return;
+        }
+        Upload upload = found.get();
+        boolean saved = switch (job.getStep()) {
+            case VALIDATE -> validate(job, upload);
+            case TRANSCODE -> transcode(job, upload);
+            case WAVEFORM -> generateWaveform(job, upload);
+        };
+        if (saved) {
+            log.info("Upload {} finished step {}", upload.getId(), job.getStep());
+        } else {
+            log.warn("Result of step {} for upload {} is outdated, discarded", job.getStep(), upload.getId());
         }
     }
 
-    private StoredFile storeStream(Upload upload, TranscodedAudio stream, Path file) {
-        String objectKey = upload.getAsset().streamKey(upload.getId());
-        audioStorage.putFile(objectKey, stream.contentType(), file);
-        return new StoredFile(RenditionKind.STREAM, objectKey,
-                stream.contentType(), stream.bitrateKbps(), stream.sizeBytes());
+    private boolean validate(ProcessingJob job, Upload upload) {
+        return processingResults.saveValidated(job,
+                audioStorage.withLocalCopy(upload.getObjectKey(), audioProber::probe));
     }
 
-    private StoredFile storeWaveform(Upload upload, byte[] waveform) {
+    private boolean transcode(ProcessingJob job, Upload upload) {
+        String objectKey = upload.getAsset().streamKey(upload.getId());
+        TranscodedAudio stream = withWorkDirectory(upload, (source, workDirectory) -> {
+            Path target = workDirectory.resolve("stream.m4a");
+            TranscodedAudio transcoded = audioTranscoder.transcode(source, target);
+            audioStorage.putFile(objectKey, transcoded.contentType(), target);
+            return transcoded;
+        });
+        StoredFile file = new StoredFile(RenditionKind.STREAM, objectKey,
+                stream.contentType(), stream.bitrateKbps(), stream.sizeBytes());
+        return keepOrRemove(file, processingResults.saveTranscoded(job, file, stream.sourceLoudness()), upload);
+    }
+
+    private boolean generateWaveform(ProcessingJob job, Upload upload) {
         String objectKey = upload.getAsset().waveformKey(upload.getId());
+        byte[] waveform = withWorkDirectory(upload, waveformGenerator::generate);
         audioStorage.putObject(objectKey, WaveformGenerator.CONTENT_TYPE,
                 waveform.length, new ByteArrayInputStream(waveform));
-        return new StoredFile(RenditionKind.WAVEFORM, objectKey,
+        StoredFile file = new StoredFile(RenditionKind.WAVEFORM, objectKey,
                 WaveformGenerator.CONTENT_TYPE, null, waveform.length);
+        return keepOrRemove(file, processingResults.saveWaveform(job, file), upload);
+    }
+
+    private boolean keepOrRemove(StoredFile file, boolean saved, Upload upload) {
+        if (!saved && !uploadRepository.existsById(upload.getId())) {
+            audioStorage.deleteObject(file.objectKey());
+        }
+        return saved;
+    }
+
+    private <T> T withWorkDirectory(Upload upload, BiFunction<Path, Path, T> action) {
+        return audioStorage.withLocalCopy(upload.getObjectKey(), source -> {
+            Path workDirectory = createWorkDirectory();
+            try {
+                return action.apply(source, workDirectory);
+            } finally {
+                delete(workDirectory);
+            }
+        });
     }
 
     private Path createWorkDirectory() {
