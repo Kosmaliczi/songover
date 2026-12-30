@@ -21,7 +21,8 @@ import io.github.kosmaliczi.songover.catalog.track.domain.exception.TrackNumberT
 import io.github.kosmaliczi.songover.catalog.track.domain.model.Track;
 import io.github.kosmaliczi.songover.catalog.track.domain.model.TrackStatus;
 import io.github.kosmaliczi.songover.catalog.track.domain.repository.TrackRepository;
-import io.github.kosmaliczi.songover.media.api.TrackMediaCleanup;
+import io.github.kosmaliczi.songover.media.api.MediaCleanup;
+import io.github.kosmaliczi.songover.media.api.MediaOwner;
 import io.github.kosmaliczi.songover.common.audit.AuditAction;
 import io.github.kosmaliczi.songover.common.audit.AuditLog;
 import io.github.kosmaliczi.songover.common.pagination.PageQuery;
@@ -48,7 +49,7 @@ class TrackServiceImpl implements TrackService {
     private final ArtistRepository artistRepository;
     private final AlbumRepository albumRepository;
     private final TrackMapper trackMapper;
-    private final TrackMediaCleanup trackMediaCleanup;
+    private final MediaCleanup mediaCleanup;
     private final ArtistAccess artistAccess;
     private final AuditLog auditLog;
     private final ApplicationEventPublisher eventPublisher;
@@ -124,7 +125,7 @@ class TrackServiceImpl implements TrackService {
         ensureCanManage(currentUser, track);
         track.ensureCanBeDeleted();
         trackRepository.delete(track);
-        trackMediaCleanup.discardTrackMedia(trackId);
+        mediaCleanup.discardMedia(MediaOwner.catalogTrack(trackId));
         audit(currentUser, AuditAction.TRACK_DELETED, track);
     }
 

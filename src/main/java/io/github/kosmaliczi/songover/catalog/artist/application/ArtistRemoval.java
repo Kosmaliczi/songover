@@ -10,7 +10,8 @@ import io.github.kosmaliczi.songover.catalog.track.domain.repository.TrackReposi
 import io.github.kosmaliczi.songover.common.audit.AuditAction;
 import io.github.kosmaliczi.songover.common.audit.AuditLog;
 import io.github.kosmaliczi.songover.common.security.CurrentUser;
-import io.github.kosmaliczi.songover.media.api.TrackMediaCleanup;
+import io.github.kosmaliczi.songover.media.api.MediaCleanup;
+import io.github.kosmaliczi.songover.media.api.MediaOwner;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -27,7 +28,7 @@ class ArtistRemoval {
     private final AlbumRepository albumRepository;
     private final TrackRepository trackRepository;
     private final ArtistMembership artistMembership;
-    private final TrackMediaCleanup trackMediaCleanup;
+    private final MediaCleanup mediaCleanup;
     private final AuditLog auditLog;
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -56,7 +57,7 @@ class ArtistRemoval {
         tracks.forEach(Track::ensureCanBeDeleted);
         for (Track track : tracks) {
             trackRepository.delete(track);
-            trackMediaCleanup.discardTrackMedia(track.getId());
+            mediaCleanup.discardMedia(MediaOwner.catalogTrack(track.getId()));
             auditLog.record(currentUser, AuditAction.TRACK_DELETED, artistId, track.getId());
         }
         trackRepository.flush();

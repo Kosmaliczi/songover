@@ -5,6 +5,7 @@ import io.github.kosmaliczi.songover.media.upload.api.dto.UploadResponse;
 import io.github.kosmaliczi.songover.media.upload.api.dto.UploadUrlResponse;
 import io.github.kosmaliczi.songover.media.upload.application.UploadService;
 import io.github.kosmaliczi.songover.common.security.CurrentUser;
+import io.github.kosmaliczi.songover.media.api.MediaOwner;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -38,7 +39,7 @@ public class UploadController {
                                                           @PathVariable UUID trackId,
                                                           @Valid @RequestBody UploadRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(uploadService.createUpload(currentUser, trackId, request));
+                .body(uploadService.createUpload(currentUser, MediaOwner.catalogTrack(trackId), request));
     }
 
     @PostMapping(value = "/tracks/{trackId}/audio", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -49,7 +50,8 @@ public class UploadController {
         UploadResponse response;
         try (InputStream content = file.getInputStream()) {
             response = uploadService.uploadFile(
-                    currentUser, trackId, file.getOriginalFilename(), file.getSize(), content);
+                    currentUser, MediaOwner.catalogTrack(trackId), file.getOriginalFilename(),
+                    file.getSize(), content);
         }
         URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
                 .path("/api/v1/uploads/{uploadId}")

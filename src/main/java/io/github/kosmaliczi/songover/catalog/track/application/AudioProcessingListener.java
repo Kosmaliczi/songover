@@ -3,6 +3,7 @@ package io.github.kosmaliczi.songover.catalog.track.application;
 import io.github.kosmaliczi.songover.catalog.track.domain.model.Track;
 import io.github.kosmaliczi.songover.catalog.track.domain.model.TrackStatus;
 import io.github.kosmaliczi.songover.catalog.track.domain.repository.TrackRepository;
+import io.github.kosmaliczi.songover.media.api.MediaOwnerType;
 import io.github.kosmaliczi.songover.media.events.AudioProcessed;
 import io.github.kosmaliczi.songover.media.events.AudioProcessingFailed;
 import lombok.RequiredArgsConstructor;
@@ -22,7 +23,10 @@ class AudioProcessingListener {
 
     @ApplicationModuleListener
     void on(AudioProcessed event) {
-        findTrackAbleToBecome(event.trackId(), TrackStatus.READY).ifPresent(track -> {
+        if (event.ownerType() != MediaOwnerType.CATALOG_TRACK) {
+            return;
+        }
+        findTrackAbleToBecome(event.ownerId(), TrackStatus.READY).ifPresent(track -> {
             track.markAsReady(event.durationMs());
             log.info("Track {} is READY, duration {} ms", track.getId(), event.durationMs());
         });
@@ -30,7 +34,10 @@ class AudioProcessingListener {
 
     @ApplicationModuleListener
     void on(AudioProcessingFailed event) {
-        findTrackAbleToBecome(event.trackId(), TrackStatus.FAILED).ifPresent(track -> {
+        if (event.ownerType() != MediaOwnerType.CATALOG_TRACK) {
+            return;
+        }
+        findTrackAbleToBecome(event.ownerId(), TrackStatus.FAILED).ifPresent(track -> {
             track.markAsFailed();
             log.warn("Track {} FAILED processing: {}", track.getId(), event.reason());
         });

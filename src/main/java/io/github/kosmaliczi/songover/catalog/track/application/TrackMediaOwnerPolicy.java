@@ -6,7 +6,8 @@ import io.github.kosmaliczi.songover.catalog.track.domain.repository.TrackReposi
 import io.github.kosmaliczi.songover.common.audit.AuditAction;
 import io.github.kosmaliczi.songover.common.audit.AuditLog;
 import io.github.kosmaliczi.songover.common.security.CurrentUser;
-import io.github.kosmaliczi.songover.media.spi.TrackUploadEligibility;
+import io.github.kosmaliczi.songover.media.api.MediaOwnerType;
+import io.github.kosmaliczi.songover.media.spi.MediaOwnerPolicy;
 import io.github.kosmaliczi.songover.media.spi.UploadEligibility;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,11 +20,16 @@ import java.util.UUID;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-class TrackUploadEligibilityAdapter implements TrackUploadEligibility {
+class TrackMediaOwnerPolicy implements MediaOwnerPolicy {
 
     private final TrackRepository trackRepository;
     private final ArtistAccess artistAccess;
     private final AuditLog auditLog;
+
+    @Override
+    public MediaOwnerType ownerType() {
+        return MediaOwnerType.CATALOG_TRACK;
+    }
 
     @Override
     @Transactional(readOnly = true)
@@ -38,7 +44,7 @@ class TrackUploadEligibilityAdapter implements TrackUploadEligibility {
     public UploadEligibility check(CurrentUser currentUser, UUID trackId) {
         return trackRepository.findById(trackId)
                 .map(track -> eligibilityFor(currentUser, track))
-                .orElse(UploadEligibility.TRACK_NOT_FOUND);
+                .orElse(UploadEligibility.OWNER_NOT_FOUND);
     }
 
     @Override
@@ -46,7 +52,7 @@ class TrackUploadEligibilityAdapter implements TrackUploadEligibility {
     public UploadEligibility reserveForProcessing(CurrentUser currentUser, UUID trackId) {
         return trackRepository.findWithLockById(trackId)
                 .map(track -> startProcessingIfEligible(currentUser, track))
-                .orElse(UploadEligibility.TRACK_NOT_FOUND);
+                .orElse(UploadEligibility.OWNER_NOT_FOUND);
     }
 
     private UploadEligibility eligibilityFor(CurrentUser currentUser, Track track) {
@@ -54,8 +60,8 @@ class TrackUploadEligibilityAdapter implements TrackUploadEligibility {
             return eligibilityOf(track);
         }
         return track.isPublished()
-                ? UploadEligibility.TRACK_ACCESS_DENIED
-                : UploadEligibility.TRACK_NOT_FOUND;
+                ? UploadEligibility.ACCESS_DENIED
+                : UploadEligibility.OWNER_NOT_FOUND;
     }
 
     private boolean isManagedBy(CurrentUser currentUser, Track track) {
@@ -75,6 +81,6 @@ class TrackUploadEligibilityAdapter implements TrackUploadEligibility {
     private UploadEligibility eligibilityOf(Track track) {
         return track.canStartProcessing()
                 ? UploadEligibility.ELIGIBLE
-                : UploadEligibility.TRACK_NOT_ACCEPTING_UPLOAD;
+                : UploadEligibility.NOT_ACCEPTING_UPLOAD;
     }
 }
