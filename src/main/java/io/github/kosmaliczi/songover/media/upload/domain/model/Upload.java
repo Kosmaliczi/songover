@@ -1,11 +1,15 @@
 package io.github.kosmaliczi.songover.media.upload.domain.model;
 
+import io.github.kosmaliczi.songover.media.asset.domain.model.MediaAsset;
 import io.github.kosmaliczi.songover.media.upload.domain.exception.UploadAlreadyCompletedException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import lombok.AccessLevel;
@@ -26,8 +30,9 @@ public class Upload {
     @UuidGenerator(style = UuidGenerator.Style.VERSION_7)
     private UUID id;
 
-    @Column(nullable = false)
-    private UUID trackId;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "asset_id", nullable = false, updatable = false)
+    private MediaAsset asset;
 
     @Column(nullable = false, unique = true, length = 500)
     private String objectKey;
@@ -53,17 +58,13 @@ public class Upload {
     @Version
     private Long version;
 
-    public Upload(UUID trackId, String contentType, long sizeBytes) {
-        this.trackId = trackId;
-        this.objectKey = objectKeyPrefix(trackId) + "original/" + UUID.randomUUID();
+    public Upload(MediaAsset asset, String objectKey, String contentType, long sizeBytes) {
+        this.asset = asset;
+        this.objectKey = objectKey;
         this.contentType = contentType;
         this.sizeBytes = sizeBytes;
         this.status = UploadStatus.PENDING_UPLOAD;
         this.createdAt = Instant.now();
-    }
-
-    public static String objectKeyPrefix(UUID trackId) {
-        return "tracks/" + trackId + "/";
     }
 
     public void markAsUploaded() {

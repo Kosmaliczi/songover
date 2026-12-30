@@ -1,6 +1,7 @@
 package io.github.kosmaliczi.songover.media.processing.application;
 
-import io.github.kosmaliczi.songover.media.api.AudioProcessing;
+import io.github.kosmaliczi.songover.media.asset.domain.model.MediaAsset;
+import io.github.kosmaliczi.songover.media.asset.domain.repository.MediaAssetRepository;
 import io.github.kosmaliczi.songover.media.events.AudioProcessed;
 import io.github.kosmaliczi.songover.media.events.AudioProcessingFailed;
 import io.github.kosmaliczi.songover.media.infrastructure.audio.AudioMetadata;
@@ -17,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 @Slf4j
 @Service
@@ -24,6 +26,7 @@ import java.util.UUID;
 class AudioProcessingService implements AudioProcessing {
 
     private final ProcessingAttempts processingAttempts;
+    private final MediaAssetRepository mediaAssetRepository;
     private final ProcessingSlots processingSlots;
     private final AudioStorage audioStorage;
     private final AudioProber audioProber;
@@ -51,12 +54,12 @@ class AudioProcessingService implements AudioProcessing {
                     () -> audioStorage.withLocalCopy(upload.getObjectKey(), audioProber::probe));
             log.info("Upload {} is valid audio: {} / {}, {} ms",
                     upload.getId(), metadata.formatName(), metadata.codecName(), metadata.durationMs());
-            eventPublisher.publishEvent(
-                    new AudioProcessed(upload.getId(), upload.getTrackId(), metadata.durationMs()));
+            updateAsset(upload, MediaAsset::markAsReady);
+            eventPublisher.publishEvent(new AudioProcessed(upload.getId(), upload.getAsset().getOwnerType(),
+                    upload.getAsset().getOwnerId(), metadata.durationMs()));
         } catch (InvalidAudioFileException ex) {
             log.warn("Upload {} is not valid audio: {}", upload.getId(), ex.getMessage());
-            eventPublisher.publishEvent(
-                    new AudioProcessingFailed(upload.getId(), upload.getTrackId(), ex.getMessage()));
+            fail(upload, ex.getMessage());
         } catch (RuntimeException ex) {
             if (attempt < properties.maxAttempts()) {
                 log.warn("Processing of upload {} failed (attempt {} of {}), will be retried",
@@ -65,8 +68,17 @@ class AudioProcessingService implements AudioProcessing {
             }
             log.error("Processing of upload {} failed for the last time (attempt {} of {})",
                     upload.getId(), attempt, properties.maxAttempts(), ex);
-            eventPublisher.publishEvent(new AudioProcessingFailed(upload.getId(), upload.getTrackId(),
-                    "Processing failed after " + attempt + " attempts: " + ex.getMessage()));
+            fail(upload, "Processing failed after " + attempt + " attempts: " + ex.getMessage());
         }
+    }
+
+    private void fail(Upload upload, String reason) {
+        updateAsset(upload, MediaAsset::markAsFailed);
+        eventPublisher.publishEvent(new AudioProcessingFailed(upload.getId(), upload.getAsset().getOwnerType(),
+                upload.getAsset().getOwnerId(), reason));
+    }
+
+    private void updateAsset(Upload upload, Consumer<MediaAsset> change) {
+        mediaAssetRepository.findById(upload.getAsset().getId()).ifPresent(change);
     }
 }

@@ -1,4 +1,4 @@
-package io.github.kosmaliczi.songover.media.api;
+package io.github.kosmaliczi.songover.media.processing.application;
 
 import java.util.UUID;
 

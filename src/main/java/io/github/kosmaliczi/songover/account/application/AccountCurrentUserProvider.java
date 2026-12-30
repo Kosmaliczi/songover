@@ -2,7 +2,6 @@ package io.github.kosmaliczi.songover.account.application;
 
 import io.github.kosmaliczi.songover.account.domain.exception.AccountBlockedException;
 import io.github.kosmaliczi.songover.account.domain.model.Account;
-import io.github.kosmaliczi.songover.account.domain.model.AccountRole;
 import io.github.kosmaliczi.songover.account.domain.repository.AccountRepository;
 import io.github.kosmaliczi.songover.common.security.CurrentUser;
 import io.github.kosmaliczi.songover.common.security.CurrentUserProvider;
@@ -42,17 +41,10 @@ class AccountCurrentUserProvider implements CurrentUserProvider {
 
     private Set<UserRole> rolesOf(Account account, boolean admin) {
         Set<UserRole> roles = EnumSet.noneOf(UserRole.class);
-        account.roles().forEach(role -> roles.add(toUserRole(role)));
+        account.roles().forEach(role -> roles.add(role.toUserRole()));
         if (admin) {
             roles.add(UserRole.ADMIN);
         }
         return roles;
-    }
-
-    private UserRole toUserRole(AccountRole role) {
-        return switch (role) {
-            case ARTIST -> UserRole.ARTIST;
-            case MANAGER -> UserRole.MANAGER;
-        };
     }
 }

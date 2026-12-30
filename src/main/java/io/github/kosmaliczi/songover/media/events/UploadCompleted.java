@@ -1,6 +1,8 @@
 package io.github.kosmaliczi.songover.media.events;
 
+import io.github.kosmaliczi.songover.media.api.MediaOwnerType;
+
 import java.util.UUID;
 
-public record UploadCompleted(UUID uploadId, UUID trackId) {
+public record UploadCompleted(UUID uploadId, MediaOwnerType ownerType, UUID ownerId) {
 }

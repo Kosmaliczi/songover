@@ -9,16 +9,12 @@ import org.mapstruct.Mapper;
 import org.mapstruct.MappingTarget;
 import org.mapstruct.NullValuePropertyMappingStrategy;
 
-import java.util.List;
-
 @Mapper(componentModel = "spring")
 public interface ArtistMapper {
 
     Artist toEntity(ArtistRequest request);
 
     ArtistResponse toResponse(Artist artist);
-
-    List<ArtistResponse> toResponseList(List<Artist> artists);
 
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     void updateFromPatch(ArtistPatchRequest request, @MappingTarget Artist artist);

@@ -1,5 +1,6 @@
 package io.github.kosmaliczi.songover.account.domain.model;
 
+import io.github.kosmaliczi.songover.account.domain.exception.RoleAlreadyGrantedException;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -78,6 +79,17 @@ public class Account {
 
     public boolean isBlocked() {
         return status == AccountStatus.BLOCKED;
+    }
+
+    public boolean hasRole(AccountRole role) {
+        return roles().contains(role);
+    }
+
+    public void grantRole(AccountRole role, UUID grantedBy) {
+        if (hasRole(role)) {
+            throw new RoleAlreadyGrantedException(id, role);
+        }
+        roleGrants.add(new RoleGrant(role, grantedBy));
     }
 
     public Set<AccountRole> roles() {

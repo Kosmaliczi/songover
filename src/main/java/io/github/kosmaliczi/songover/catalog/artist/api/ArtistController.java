@@ -4,13 +4,16 @@ import io.github.kosmaliczi.songover.catalog.artist.api.dto.ArtistPatchRequest;
 import io.github.kosmaliczi.songover.catalog.artist.api.dto.ArtistRequest;
 import io.github.kosmaliczi.songover.catalog.artist.api.dto.ArtistResponse;
 import io.github.kosmaliczi.songover.catalog.artist.application.ArtistService;
+import io.github.kosmaliczi.songover.common.pagination.PageQuery;
+import io.github.kosmaliczi.songover.common.security.CurrentUser;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -21,8 +24,8 @@ public class ArtistController {
     private final ArtistService artistService;
 
     @GetMapping
-    public ResponseEntity<List<ArtistResponse>> getArtists() {
-        return ResponseEntity.ok(artistService.getArtists());
+    public ResponseEntity<PagedModel<ArtistResponse>> getArtists(@Valid @ParameterObject PageQuery pageQuery) {
+        return ResponseEntity.ok(new PagedModel<>(artistService.getArtists(pageQuery)));
     }
 
     @GetMapping("/{artistId}")
@@ -31,19 +34,26 @@ public class ArtistController {
     }
 
     @PostMapping
-    public ResponseEntity<ArtistResponse> addArtist(@Valid @RequestBody ArtistRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(artistService.addArtist(request));
+    public ResponseEntity<ArtistResponse> addArtist(CurrentUser currentUser,
+                                                    @Valid @RequestBody ArtistRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(artistService.addArtist(currentUser, request));
     }
 
     @PatchMapping("/{artistId}")
-    public ResponseEntity<ArtistResponse> patchArtist(@PathVariable UUID artistId,
+    public ResponseEntity<ArtistResponse> patchArtist(CurrentUser currentUser,
+                                                      @PathVariable UUID artistId,
                                                       @Valid @RequestBody ArtistPatchRequest request) {
-        return ResponseEntity.ok(artistService.patchArtistById(request, artistId));
+        return ResponseEntity.ok(artistService.patchArtistById(currentUser, request, artistId));
     }
 
     @DeleteMapping("/{artistId}")
-    public ResponseEntity<Void> deleteArtist(@PathVariable UUID artistId) {
-        artistService.deleteArtistById(artistId);
+    public ResponseEntity<Void> deleteArtist(CurrentUser currentUser, @PathVariable UUID artistId) {
+        artistService.deleteArtistById(currentUser, artistId);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{artistId}/activate")
+    public ResponseEntity<ArtistResponse> activateArtist(CurrentUser currentUser, @PathVariable UUID artistId) {
+        return ResponseEntity.ok(artistService.activateArtist(currentUser, artistId));
     }
 }
